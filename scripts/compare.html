@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>镜头对照 · ThreeRT</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --line: #2a3038;
+        --gray: #a3acb5;
+        --hi: #f6c487;
+        --bg: #0b0d10;
+        --fg: #f7f5ef;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        margin: 0;
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          sans-serif;
+      }
+      main {
+        width: min(95vw, 1680px, max(960px, calc((100svh - 243px) * 2.39)));
+        max-width: 95vw;
+        margin: auto;
+        padding: 24px 0;
+      }
+      header,
+      footer,
+      .bar,
+      .row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+      }
+      header {
+        justify-content: space-between;
+        margin-bottom: 19px;
+      }
+      nav,
+      .cluster {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      h1 {
+        font-size: 18px;
+        letter-spacing: 0.06em;
+        font-weight: 550;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      small {
+        font:
+          11px ui-monospace,
+          monospace;
+        color: var(--gray);
+        letter-spacing: 0.08em;
+      }
+      button,
+      a {
+        font: inherit;
+        color: var(--gray);
+        background: transparent;
+        border: none;
+        text-decoration: none;
+        cursor: pointer;
+        padding: 7px 12px;
+        white-space: nowrap;
+        border-radius: 6px;
+      }
+      a {
+        padding-inline: 0;
+      }
+      button:hover,
+      a:hover {
+        color: var(--fg);
+      }
+      button[aria-pressed='true'],
+      button:active {
+        color: var(--fg);
+        background: #242930;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      .screen:focus-within {
+        outline: 2px solid var(--hi);
+        outline-offset: 2px;
+      }
+      #films button[aria-pressed='true'] {
+        background: var(--fg);
+        color: #121418;
+        font-weight: 550;
+      }
+      .screen {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 160/67;
+        overflow: hidden;
+        background: #000;
+        isolation: isolate;
+        --cut: 40%;
+      }
+      video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #old {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      #wipe {
+        inset: 0;
+        position: absolute;
+        display: block;
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+        width: 100%;
+        height: 100%;
+        touch-action: pan-y;
+      }
+      #needle {
+        top: 0;
+        bottom: 0;
+        left: var(--cut);
+        position: absolute;
+        width: 2px;
+        background: #fffc;
+        box-shadow: 0 0 3px #0005;
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      #needle:after {
+        display: grid;
+        place-items: center;
+        content: '↔';
+        width: 32px;
+        height: 32px;
+        font-size: 20px;
+        line-height: 1;
+        background: #0b0e12cf;
+        color: white;
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        border: 1px solid #ffffffa4;
+        border-radius: 50%;
+      }
+      #state {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        background: #111c;
+        padding: 8px;
+        color: var(--fg);
+        text-align: center;
+        pointer-events: none;
+      }
+      #state:empty {
+        display: none;
+      }
+      #timeline {
+        width: 100%;
+        cursor: pointer;
+        accent-color: var(--hi);
+        margin: 10px 0 6px;
+        height: 14px;
+      }
+      .bar {
+        justify-content: space-between;
+        font-size: 14px;
+      }
+      .bar button {
+        padding: 7px 9px;
+      }
+      #time {
+        font:
+          13px ui-monospace,
+          monospace;
+        color: var(--fg);
+        font-variant-numeric: tabular-nums;
+      }
+      #play {
+        background: var(--hi);
+        color: #201d18;
+        font-weight: 550;
+        padding: 6px 17px;
+        margin-right: 4px;
+      }
+      #chapters button {
+        font-size: 14px;
+        padding-left: 0;
+        margin-right: 10px;
+      }
+      #chapters button:hover,
+      #chapters button.active {
+        color: var(--hi);
+      }
+      #chapters span {
+        font:
+          12px ui-monospace,
+          monospace;
+        margin-right: 7px;
+        color: inherit;
+        opacity: 0.78;
+      }
+      footer {
+        padding-top: 14px;
+        margin-top: 12px;
+        border-top: 1px solid var(--line);
+        color: var(--gray);
+        font-size: 13px;
+        justify-content: space-between;
+      }
+      footer .cluster {
+        gap: 18px;
+      }
+      footer a {
+        color: var(--fg);
+      }
+      footer p {
+        margin: 0;
+      }
+      #chapters {
+        flex-wrap: wrap;
+        gap: 2px 8px;
+        margin-top: 10px;
+      }
+      #sound {
+        padding-inline: 0;
+        margin-left: 8px;
+      }
+      #vbtn {
+        gap: 2px;
+      }
+      @media (max-width: 720px) {
+        main {
+          padding: 16px 0;
+          width: 94vw;
+        }
+        header {
+          margin-bottom: 12px;
+          gap: 14px;
+        }
+        h1 {
+          width: 100%;
+          font-size: 16px;
+          justify-content: space-between;
+        }
+        #films {
+          width: 100%;
+          justify-content: flex-start;
+        }
+        #films button {
+          font-size: 14px;
+          padding: 6px 10px;
+        }
+        #time {
+          font-size: 12px;
+        }
+        .bar {
+          gap: 9px 0;
+          font-size: 13px;
+        }
+        .bar button {
+          padding: 6px;
+        }
+        #vbtn {
+          order: 1;
+          width: 100%;
+        }
+        #chapters {
+          border-top: 1px solid var(--line);
+          padding-top: 8px;
+        }
+        #chapters button {
+          margin: 0;
+          font-size: 13px;
+          padding: 5px 4px;
+        }
+        footer {
+          gap: 4px;
+        }
+        footer small,
+        .desktop {
+          display: none;
+        }
+        footer p {
+          font-size: 12px;
+        }
+        .cluster {
+          gap: 3px;
+        }
+        #play {
+          padding-inline: 13px;
+        }
+        #needle:after {
+          width: 26px;
+          height: 26px;
+        }
+        .screen {
+          --cut: 38%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>镜头对照 <small>THREERT &nbsp;/&nbsp; 24 FPS</small></h1>
+        <nav id="films" aria-label="选择短片"></nav>
+      </header>
+      <section class="screen" aria-label="左侧为第一版，右侧为第二版">
+        <video id="cur" playsinline preload="auto"></video>
+        <video id="old" muted playsinline preload="auto"></video>
+        <div id="needle"></div>
+        <input aria-label="左右拖动比较两个版本" id="wipe" type="range" min="0" max="1000" value="400" />
+        <div id="state" role="status"></div>
+      </section>
+      <input aria-label="逐帧定位" type="range" id="timeline" min="0" step="1" value="0" />
+      <div class="bar">
+        <div class="cluster">
+          <button id="play">播放</button><button id="back" title="前一帧" aria-label="前一帧">−1 帧</button>
+          <button id="next" title="后一帧" aria-label="后一帧">+1 帧</button
+          ><button id="sound" aria-label="切换新版声音">静音</button>
+        </div>
+        <output id="time"></output>
+        <div class="cluster" id="vbtn">
+          <button data-value="1000">第一版</button><button data-value="400">左右对照</button
+          ><button data-value="0">第二版</button>
+        </div>
+      </div>
+      <nav id="chapters" aria-label="镜头定位"></nav>
+      <footer>
+        <p>
+          拖动竖线对照同一时刻的画面，声音取自第二版。<span class="desktop"
+            >空格播放或暂停，方向键逐帧查看。</span
+          >
+        </p>
+        <div class="cluster">
+          <a id="hd">新版 HD ↗</a><a id="uhd">新版 4K ↗</a><a href="trilogy-HD.mp4">三片连播 ↗</a>
+        </div>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id)
+      const films = [
+        [
+          '鲸落',
+          'sky-whalefall',
+          56,
+          33.1,
+          [
+            [0, '港口'],
+            [13.5, '出云'],
+            [16.25, '逆光'],
+            [20.55, '鲸眼'],
+            [22.54, '胸鳍'],
+            [26.21, '鲸背'],
+            [33.1, '迁徙'],
+            [46.3, '消散'],
+          ],
+        ],
+        [
+          '给月亮做手术',
+          'lunar-surgery',
+          52,
+          49.32,
+          [
+            [0, '焊接'],
+            [10.8, '钢缆'],
+            [17.9, '下潜'],
+            [34.65, '无线电'],
+            [42.5, '裂缝'],
+            [46.8, '睁眼'],
+            [48.34, '注视'],
+            [49.32, '缩瞳'],
+          ],
+        ],
+        [
+          '日出已售罄',
+          'sunrise-sold-out',
+          54,
+          26.58,
+          [
+            [0, '窗台'],
+            [11.42, '城市'],
+            [18.8, '云墙'],
+            [23.28, '镜背'],
+            [26.58, '擦过镜片'],
+            [30.8, '翻转'],
+            [36, '俯冲'],
+            [46.28, '样板间'],
+          ],
+        ],
+      ]
+      const a = $('old'),
+        b = $('cur'),
+        range = $('timeline'),
+        wipe = $('wipe'),
+        btn = $('play')
+      const all = [a, b]
+      const fps = 24,
+        pad = (n) => String(n).padStart(2, '0')
+      let count = 0,
+        index = -1,
+        last = 0,
+        ready = false,
+        token = 0,
+        running = false
+      function frame() {
+        return Math.max(0, Math.min(count - 1, Math.floor(b.currentTime * fps + 0.00001)))
+      }
+      function display(f) {
+        range.value = f
+        $('time').textContent =
+          pad(Math.floor(f / fps)) + ':' + pad(f % fps) + '  /  ' + pad(count / fps) + ':00'
+        const buttons = $('chapters').children
+        const active = films[index][4].findLastIndex(([t]) => Math.round(t * fps) <= f)
+        for (let i = 0; i < buttons.length; i++) buttons[i].classList.toggle('active', i === active)
+      }
+      function cut(v) {
+        wipe.value = v
+        document.querySelector('.screen').style.setProperty('--cut', v / 10 + '%')
+        $('needle').hidden = +v === 0 || +v === 1000
+        for (const e of $('vbtn').children)
+          e.setAttribute(
+            'aria-pressed',
+            String(+e.dataset.value === +v || (+e.dataset.value === 400 && v > 0 && v < 1000)),
+          )
+      }
+      function pause() {
+        running = false
+        btn.textContent = '播放'
+        all.forEach((x) => {
+          x.pause()
+          x.playbackRate = 1
+        })
+        if (ready) a.currentTime = b.currentTime
+      }
+      function seek(n) {
+        if (!ready) return
+        pause()
+        n = Math.min(count - 1, Math.max(0, Math.round(n)))
+        // Seek into the middle of a frame, away from GOP and timebase boundaries.
+        for (const v of all) v.currentTime = (n + 0.5) / fps
+        display(n)
+      }
+      async function play() {
+        if (!ready) return
+        if (running) {
+          pause()
+          return
+        }
+        if (frame() >= count - 1) seek(0)
+        running = true
+        btn.textContent = '暂停'
+        const which = token
+        try {
+          await Promise.all(all.map((x) => x.play()))
+        } catch (err) {
+          if (which === token && running) {
+            pause()
+            $('state').textContent = '无法播放，请用浏览器打开本地文件。'
+          }
+        }
+      }
+      function tick(now) {
+        if (running && ready) {
+          const delta = b.currentTime - a.currentTime
+          if (!a.seeking && !b.seeking) {
+            if (Math.abs(delta) > 0.069 && now - last > 230) {
+              a.currentTime = b.currentTime
+              last = now
+            } else a.playbackRate = 1 + Math.max(-0.045, Math.min(0.045, delta))
+          }
+          if (b.ended || a.ended) pause()
+          display(frame())
+        }
+        requestAnimationFrame(tick)
+      }
+      function select(i) {
+        if (i === index) return
+        pause()
+        ready = false
+        index = i
+        const ticket = ++token
+        const [title, id, len, start, chapters] = films[i]
+        document.title = title + ' · 镜头对照'
+        count = len * fps
+        range.max = count - 1
+        $('state').textContent = '正在定位画面…'
+        const nav = $('chapters')
+        nav.replaceChildren()
+        for (const [t, name] of chapters) {
+          const e = document.createElement('button')
+          e.innerHTML = '<span>' + pad(Math.floor(t)) + 's</span>' + name
+          e.onclick = () => seek(t * fps)
+          nav.append(e)
+        }
+        for (const [k, e] of Array.from($('films').children).entries())
+          e.setAttribute('aria-pressed', String(i === k))
+        $('hd').href = id + '-HD.mp4'
+        $('uhd').href = id + '-4K.mp4'
+        let loaded = 0,
+          still = 0
+        for (const v of all) {
+          v.onloadedmetadata = () => {
+            if (ticket === token && ++loaded === 2) {
+              ready = true
+              seek(start * fps)
+            }
+          }
+          v.onseeked = () => {
+            if (ticket === token && ++still >= 2) $('state').textContent = ''
+          }
+          v.onerror = () => {
+            if (ticket === token) {
+              ready = false
+              pause()
+              $('state').textContent = '请将对照页和两版 HD 文件放回同一放映目录。'
+            }
+          }
+          v.src = (v === a ? 'previous/' : '') + id + '-HD.mp4'
+        }
+        display(Math.round(start * fps))
+      }
+      for (const [i, item] of films.entries()) {
+        const e = document.createElement('button')
+        e.textContent = item[0]
+        e.onclick = () => select(i)
+        $('films').append(e)
+      }
+      for (const e of $('vbtn').children) e.onclick = () => cut(Number(e.dataset.value))
+      wipe.oninput = () => cut(Number(wipe.value))
+      range.oninput = () => seek(+range.value)
+      btn.onclick = play
+      $('next').onclick = () => seek(frame() + 1)
+      $('back').onclick = () => seek(frame() - 1)
+      $('sound').onclick = () => {
+        b.muted = !b.muted
+        $('sound').textContent = b.muted ? '开声音' : '静音'
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.metaKey || e.ctrlKey) return
+        if (e.code === 'Space') {
+          e.preventDefault()
+          if (!e.repeat) play()
+        }
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+          if (e.target === wipe) return
+          e.preventDefault()
+          seek(frame() + (e.key === 'ArrowRight' ? 1 : -1))
+        }
+      })
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pause()
+      })
+      cut(400)
+      select(
+        Math.max(
+          0,
+          films.findIndex((v) => v[1] === location.hash.slice(1)),
+        ),
+      )
+      requestAnimationFrame(tick)
+    </script>
+  </body>
+</html>

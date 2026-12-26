@@ -1,0 +1,23 @@
+{
+  "name": "sunrise-sold-out",
+  "private": true,
+  "type": "module",
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "test": "node --test tests/*.test.js",
+    "sample": "node scripts/sample.mjs",
+    "film": "node scripts/sample.mjs --sequence",
+    "encode": "node scripts/encode.mjs",
+    "cover": "node scripts/cover.mjs",
+    "test:browser": "node scripts/browser.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.60.0",
+    "vite": "^8.0.0"
+  }
+}
